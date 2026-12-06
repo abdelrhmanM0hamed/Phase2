@@ -1,0 +1,4 @@
+FROM docker.io/library/mongo:9.0
+LABEL description="package tracking MongoDB"
+EXPOSE 27017
+VOLUME /data/db

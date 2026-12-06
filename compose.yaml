@@ -1,0 +1,50 @@
+services:
+  db:
+    image: docker.io/abdelrhmanmohamed2005/pt-database:1.0
+    container_name: db_container
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD_FILE: /run/secrets/mongo_root_password
+    secrets:
+      - mongo_root_password
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - app-net
+
+  backend:
+    image: docker.io/abdelrhmanmohamed2005/pt-backend:1.0
+    container_name: backend_container
+    depends_on:
+      - db
+    secrets:
+      - mongo_root_password
+      - jwt_secret
+    ports:
+      - "5001:5001"
+      - "5002:5002"
+    restart: always
+    networks:
+      - app-net
+
+  frontend:
+    image: docker.io/abdelrhmanmohamed2005/pt-frontend:1.0
+    container_name: frontend_container
+    depends_on:
+      - backend
+    ports:
+      - "4200:8080"
+    networks:
+      - app-net
+
+networks:
+  app-net:
+
+volumes:
+  mongo-data:
+
+secrets:
+  mongo_root_password:
+    external: true
+  jwt_secret:
+    external: true

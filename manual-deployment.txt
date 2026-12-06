@@ -1,0 +1,39 @@
+# ===== Approach 1: manual deployment with Podman =====
+# WSL note: use iptables for container networking (nftables fails on the WSL kernel)
+export NETAVARK_FW=iptables
+
+# ---- Step 1: database ----
+# Network (user-created, gives DNS by container name)
+podman network create phase2-net
+
+# Named volume (persistent storage for MongoDB data)
+podman volume create mongo-data
+
+# Secret (random hex password, read from stdin so it never appears in history)
+openssl rand -hex 16 | podman secret create mongo_root_password -
+
+# Build the image from database/Containerfile
+podman build -t docker.io/abdelrhmanmohamed2005/pt-database:1.0 .
+
+# Run the database: on phase2-net, no published port, password from secret, data in volume
+podman run -d --name db_container --network phase2-net \
+  --secret mongo_root_password \
+  -e MONGO_INITDB_ROOT_USERNAME=admin \
+  -e MONGO_INITDB_ROOT_PASSWORD_FILE=/run/secrets/mongo_root_password \
+  -v mongo-data:/data/db \
+  docker.io/abdelrhmanmohamed2005/pt-database:1.0
+
+# ---- Step 2: backend (auth-service + order-service in one container) ----
+# Secret for signing login tokens (shared by both services)
+openssl rand -hex 32 | podman secret create jwt_secret -
+
+# Build the image (context = backend/)
+podman build -t docker.io/abdelrhmanmohamed2005/pt-backend:1.0 backend
+
+# Run the backend: same network as the database, both secrets, both ports published
+podman run -d --name backend_container --network phase2-net \
+  --secret mongo_root_password \
+  --secret jwt_secret \
+  -p 5001:5001 \
+  -p 5002:5002 \
+  docker.io/abdelrhmanmohamed2005/pt-backend:1.0
