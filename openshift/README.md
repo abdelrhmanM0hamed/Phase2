@@ -54,3 +54,24 @@ Images (public on Docker Hub, user abdelrhmanmohamed2005): `pt-database:1.0`, `p
 
     oc delete -f openshift/
     oc delete secret app-secrets
+
+## Bonus 1: Source-to-Image (S2I)
+Deploys the auth service straight from the Git repository (no Containerfile), using the Node.js builder image.
+
+    DBPW=$(oc get secret app-secrets -o jsonpath='{.data.mongo_root_password}' | base64 -d)
+    JWT=$(oc get secret app-secrets -o jsonpath='{.data.jwt_secret}' | base64 -d)
+    oc create secret generic auth-s2i-env \
+      --from-literal=MONGODB_URI="mongodb://admin:${DBPW}@db:27017/auth_s2i_db?authSource=admin" \
+      --from-literal=JWT_SECRET="$JWT" \
+      --from-literal=PORT=8080
+    oc new-app nodejs~https://github.com/abdelrhmanM0hamed/Phase2.git --context-dir=backend/auth-service --name=auth-s2i
+    oc logs -f buildconfig/auth-s2i
+    oc set env deployment/auth-s2i --from=secret/auth-s2i-env
+    oc expose service auth-s2i
+
+## Bonus 2: OpenShift Pipeline (Tekton)
+`pipeline.yaml` has two tasks: `build` (`oc start-build auth-s2i --follow`) and `deploy` (`oc rollout status`). Run it with:
+
+    oc apply -f openshift/pipeline.yaml
+    oc create -f openshift/pipelinerun.yaml
+    oc get pipelinerun

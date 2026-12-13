@@ -1,0 +1,34 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: deploy-auth-s2i
+spec:
+  tasks:
+  - name: build
+    taskRef:
+      resolver: cluster
+      params:
+      - name: kind
+        value: task
+      - name: name
+        value: openshift-client
+      - name: namespace
+        value: openshift-pipelines
+    params:
+    - name: SCRIPT
+      value: oc start-build auth-s2i --follow
+  - name: deploy
+    runAfter:
+    - build
+    taskRef:
+      resolver: cluster
+      params:
+      - name: kind
+        value: task
+      - name: name
+        value: openshift-client
+      - name: namespace
+        value: openshift-pipelines
+    params:
+    - name: SCRIPT
+      value: oc rollout status deployment/auth-s2i --timeout=180s
